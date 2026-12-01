@@ -45,13 +45,20 @@ test_that("entry validation rejects bad observation specifications", {
 })
 
 test_that("estimate_test validates its arguments", {
-  pcr <- estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1))
+  pcr <- estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1))
   expect_s3_class(pcr, "hestia_estimated_test")
   expect_identical(make_observation_model(pcr = pcr)$pcr, pcr)
 
-  expect_error(estimate_test(positive = character(0), se = c(9, 1), sp = c(19, 1)))
-  expect_error(estimate_test(positive = "I", se = c(9, 0), sp = c(19, 1)), "se")
-  expect_error(estimate_test(positive = "I", se = c(9, 1), sp = 19), "sp")
+  expect_error(estimate_test(
+    positive = character(0),
+    sens = c(9, 1),
+    spec = c(19, 1)
+  ))
+  expect_error(
+    estimate_test(positive = "I", sens = c(9, 0), spec = c(19, 1)),
+    "sens"
+  )
+  expect_error(estimate_test(positive = "I", sens = c(9, 1), spec = 19), "spec")
 })
 
 test_that("stan data matches compartments by name", {
@@ -97,7 +104,7 @@ test_that("stan data sets up estimated sensitivity and specificity", {
   dat_stan <- make_stan_data(
     inf_model,
     make_observation_model(
-      pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+      pcr = estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1)),
       igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
     ),
     data,
@@ -122,7 +129,11 @@ test_that("stan data sets up estimated sensitivity and specificity", {
       make_stan_data(
         inf_model,
         make_observation_model(
-          pcr = estimate_test(positive = positive, se = c(9, 1), sp = c(19, 1))
+          pcr = estimate_test(
+            positive = positive,
+            sens = c(9, 1),
+            spec = c(19, 1)
+          )
         ),
         data,
         init_probs

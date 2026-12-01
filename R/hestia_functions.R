@@ -677,7 +677,7 @@ get_transmission_details <- function(inf_model) {
 #'
 #' # Estimate PCR sensitivity and specificity, keeping IgG fixed.
 #' make_observation_model(
-#'   pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+#'   pcr = estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1)),
 #'   igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
 #' )
 #'
@@ -729,17 +729,18 @@ make_observation_model <- function(...) {
 #'
 #' @param positive Character vector of compartments in which the target is
 #'   present, so the test should be positive.
-#' @param se Numeric vector `c(a, b)` giving the Beta(a, b) prior on sensitivity.
-#' @param sp Numeric vector `c(a, b)` giving the Beta(a, b) prior on
+#' @param sens Numeric vector `c(a, b)` giving the Beta(a, b) prior on
+#'   sensitivity.
+#' @param spec Numeric vector `c(a, b)` giving the Beta(a, b) prior on
 #'   specificity.
 #' @returns A list of class `hestia_estimated_test`.
 #'
 #' @importFrom checkmate assert_character
 #' @examples
-#' estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1))
+#' estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1))
 #'
 #' @export
-estimate_test <- function(positive, se, sp) {
+estimate_test <- function(positive, sens, spec) {
   checkmate::assert_character(
     positive,
     min.len = 1,
@@ -747,16 +748,19 @@ estimate_test <- function(positive, se, sp) {
     any.missing = FALSE,
     unique = TRUE
   )
-  for (prior in list(se = se, sp = sp)) {
+  for (prior in list(sens = sens, spec = spec)) {
     if (
-      !is.numeric(prior) || length(prior) != 2 || anyNA(prior) || any(prior <= 0)
+      !is.numeric(prior) ||
+        length(prior) != 2 ||
+        anyNA(prior) ||
+        any(prior <= 0)
     ) {
-      stop("'se' and 'sp' must each be two positive numbers, c(a, b).")
+      stop("'sens' and 'spec' must each be two positive numbers, c(a, b).")
     }
   }
 
   structure(
-    list(positive = positive, se = se, sp = sp),
+    list(positive = positive, sens = sens, spec = spec),
     class = "hestia_estimated_test"
   )
 }
@@ -874,7 +878,9 @@ make_stan_data <- function(
       }
       pos_state[match(i, est_test), ] <- states %in% obs$positive
     } else {
-      if (anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)) {
+      if (
+        anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)
+      ) {
         stop(
           "Observation '",
           nm,
@@ -953,8 +959,8 @@ make_stan_data <- function(
     n_est = length(est_test),
     est_test = array(as.integer(est_test)),
     pos_state = pos_state,
-    se_prior = est_prior("se"),
-    sp_prior = est_prior("sp"),
+    se_prior = est_prior("sens"),
+    sp_prior = est_prior("spec"),
     init_probs = init_probs,
     epsilon = epsilon,
     n_ih_inf_prob = ifelse(
