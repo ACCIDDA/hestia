@@ -567,7 +567,11 @@ test_that("estimated sensitivity and specificity are returned by name", {
   skip_on_cran()
 
   obs_mod <- make_observation_model(
-    pcr = estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1)),
+    pcr = estimate_test(
+      positive = "I",
+      sens = beta_prior(shape1 = 9, shape2 = 1),
+      spec = beta_prior(shape1 = 19, shape2 = 1)
+    ),
     igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
   )
 

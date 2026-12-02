@@ -44,21 +44,84 @@ test_that("entry validation rejects bad observation specifications", {
   )
 })
 
+test_that("beta_prior accepts shape parameters", {
+  prior <- beta_prior(shape1 = 9, shape2 = 1)
+  expect_s3_class(prior, "hestia_beta_prior")
+  expect_equal(unclass(prior), c(shape1 = 9, shape2 = 1))
+})
+
+test_that("beta_prior converts mean and standard deviation to shapes", {
+  prior <- beta_prior(mean = 0.9, sd = 0.05)
+  expect_equal(unclass(prior), c(shape1 = 31.5, shape2 = 3.5))
+
+  # Round trip: the implied mean and SD match the inputs
+  a <- prior[["shape1"]]
+  b <- prior[["shape2"]]
+  expect_equal(a / (a + b), 0.9)
+  expect_equal(sqrt(a * b / ((a + b)^2 * (a + b + 1))), 0.05)
+})
+
+test_that("beta_prior validates its arguments", {
+  expect_error(beta_prior(), "either")
+  expect_error(beta_prior(shape1 = 9, shape2 = 1, mean = 0.9), "not both")
+  expect_error(beta_prior(shape1 = 9), "shape1")
+  expect_error(beta_prior(shape1 = 9, shape2 = 0), "shape1")
+  expect_error(beta_prior(shape1 = c(9, 1), shape2 = 1), "shape1")
+  expect_error(beta_prior(mean = 0.9), "sd")
+  expect_error(beta_prior(mean = 1, sd = 0.1), "mean")
+  expect_error(beta_prior(mean = 0, sd = 0.1), "mean")
+  expect_error(beta_prior(mean = 0.9, sd = 0), "sd")
+  # Largest possible SD for mean 0.9 is sqrt(0.09) = 0.3
+  expect_error(beta_prior(mean = 0.9, sd = 0.35), "less than 0.3")
+})
+
+test_that("beta_prior warns when a shape parameter is below 1", {
+  expect_warning(beta_prior(shape1 = 0.5, shape2 = 2), "below 1")
+  expect_warning(beta_prior(mean = 0.9, sd = 0.2), "below 1")
+  expect_no_warning(beta_prior(shape1 = 1, shape2 = 1))
+})
+
 test_that("estimate_test validates its arguments", {
-  pcr <- estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1))
+  sens <- beta_prior(shape1 = 9, shape2 = 1)
+  spec <- beta_prior(shape1 = 19, shape2 = 1)
+  pcr <- estimate_test(positive = "I", sens = sens, spec = spec)
   expect_s3_class(pcr, "hestia_estimated_test")
   expect_identical(make_observation_model(pcr = pcr)$pcr, pcr)
 
-  expect_error(estimate_test(
-    positive = character(0),
-    sens = c(9, 1),
-    spec = c(19, 1)
-  ))
+  expect_error(estimate_test(positive = character(0), sens = sens, spec = spec))
+  # Plain c(a, b) vectors are no longer accepted
   expect_error(
-    estimate_test(positive = "I", sens = c(9, 0), spec = c(19, 1)),
-    "sens"
+    estimate_test(positive = "I", sens = c(9, 1), spec = spec),
+    "'sens' must be specified with beta_prior"
   )
-  expect_error(estimate_test(positive = "I", sens = c(9, 1), spec = 19), "spec")
+  expect_error(
+    estimate_test(positive = "I", sens = sens, spec = c(19, 1)),
+    "'spec' must be specified with beta_prior"
+  )
+})
+
+test_that("print methods show shape parameters, mean and SD", {
+  expect_output(
+    print(beta_prior(shape1 = 9, shape2 = 1)),
+    "Beta\\(9, 1\\): mean 0.9, SD 0.0905"
+  )
+  pcr <- estimate_test(
+    positive = c("I", "R"),
+    sens = beta_prior(mean = 0.9, sd = 0.05),
+    spec = beta_prior(shape1 = 19, shape2 = 1)
+  )
+  out <- capture.output(print(pcr))
+  expect_match(out, "Positive compartments: I, R", all = FALSE)
+  expect_match(
+    out,
+    "Sensitivity prior: +Beta\\(31.5, 3.5\\): mean 0.9, SD 0.05",
+    all = FALSE
+  )
+  expect_match(
+    out,
+    "Specificity prior: +Beta\\(19, 1\\): mean 0.95, SD 0.0476",
+    all = FALSE
+  )
 })
 
 test_that("stan data matches compartments by name", {
@@ -104,7 +167,11 @@ test_that("stan data sets up estimated sensitivity and specificity", {
   dat_stan <- make_stan_data(
     inf_model,
     make_observation_model(
-      pcr = estimate_test(positive = "I", sens = c(9, 1), spec = c(19, 1)),
+      pcr = estimate_test(
+        positive = "I",
+        sens = beta_prior(shape1 = 9, shape2 = 1),
+        spec = beta_prior(shape1 = 19, shape2 = 1)
+      ),
       igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
     ),
     data,
@@ -131,8 +198,8 @@ test_that("stan data sets up estimated sensitivity and specificity", {
         make_observation_model(
           pcr = estimate_test(
             positive = positive,
-            sens = c(9, 1),
-            spec = c(19, 1)
+            sens = beta_prior(shape1 = 9, shape2 = 1),
+            spec = beta_prior(shape1 = 19, shape2 = 1)
           )
         ),
         data,
