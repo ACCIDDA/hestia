@@ -1,3 +1,15 @@
+# hestia (development version)
+
+* New `estimate_test()` lets `make_observation_model()` estimate a test's
+  sensitivity and specificity instead of fixing them. Give the compartments in
+  which the test should be positive, and Beta priors on sensitivity (`sens`)
+  and specificity (`spec`). Sensitivity is constrained to exceed one minus
+  specificity. Posterior draws are returned as `se_<test>` and `sp_<test>`.
+* New `beta_prior()` specifies the Beta priors for `estimate_test()`, either
+  by shape parameters (`shape1`, `shape2`) or by mean and standard deviation
+  (`mean`, `sd`). It warns when a shape parameter is below 1, and printing a
+  prior or an `estimate_test()` specification shows both forms.
+
 # hestia 0.1.0
 
 * Stan fitting and draw extraction now use `flexstanr`. Configure automatic,
