@@ -677,7 +677,11 @@ get_transmission_details <- function(inf_model) {
 #'
 #' # Estimate PCR sensitivity and specificity, keeping IgG fixed.
 #' make_observation_model(
-#'   pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+#'   pcr = estimate_test(
+#'     positive = "I",
+#'     sens = beta_prior(shape1 = 9, shape2 = 1),
+#'     spec = beta_prior(shape1 = 19, shape2 = 1)
+#'   ),
 #'   igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
 #' )
 #'
@@ -729,17 +733,28 @@ make_observation_model <- function(...) {
 #'
 #' @param positive Character vector of compartments in which the target is
 #'   present, so the test should be positive.
-#' @param se Numeric vector `c(a, b)` giving the Beta(a, b) prior on sensitivity.
-#' @param sp Numeric vector `c(a, b)` giving the Beta(a, b) prior on
-#'   specificity.
+#' @param sens Beta prior on sensitivity, created with \link{beta_prior}.
+#' @param spec Beta prior on specificity, created with \link{beta_prior}.
 #' @returns A list of class `hestia_estimated_test`.
 #'
 #' @importFrom checkmate assert_character
 #' @examples
-#' estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1))
+#' # Priors given by shape parameters
+#' estimate_test(
+#'   positive = "I",
+#'   sens = beta_prior(shape1 = 9, shape2 = 1),
+#'   spec = beta_prior(shape1 = 19, shape2 = 1)
+#' )
+#'
+#' # Priors given by mean and standard deviation
+#' estimate_test(
+#'   positive = "I",
+#'   sens = beta_prior(mean = 0.9, sd = 0.05),
+#'   spec = beta_prior(mean = 0.95, sd = 0.03)
+#' )
 #'
 #' @export
-estimate_test <- function(positive, se, sp) {
+estimate_test <- function(positive, sens, spec) {
   checkmate::assert_character(
     positive,
     min.len = 1,
@@ -747,17 +762,155 @@ estimate_test <- function(positive, se, sp) {
     any.missing = FALSE,
     unique = TRUE
   )
-  for (prior in list(se = se, sp = sp)) {
-    if (
-      !is.numeric(prior) || length(prior) != 2 || anyNA(prior) || any(prior <= 0)
-    ) {
-      stop("'se' and 'sp' must each be two positive numbers, c(a, b).")
+  priors <- list(sens = sens, spec = spec)
+  for (nm in names(priors)) {
+    if (!inherits(priors[[nm]], "hestia_beta_prior")) {
+      stop("'", nm, "' must be specified with beta_prior().")
     }
   }
 
   structure(
-    list(positive = positive, se = se, sp = sp),
+    list(positive = positive, sens = sens, spec = spec),
     class = "hestia_estimated_test"
+  )
+}
+
+#' @title Print an Estimated Test Specification
+#'
+#' @description Prints the positive compartments and the sensitivity and
+#'   specificity priors of an \link{estimate_test} specification, giving each
+#'   prior's shape parameters, mean and standard deviation.
+#'
+#' @param x A `hestia_estimated_test` object from \link{estimate_test}.
+#' @param ... Unused.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+#' @export
+print.hestia_estimated_test <- function(x, ...) {
+  cat("<hestia estimated test>\n")
+  cat("  Positive compartments:", paste(x$positive, collapse = ", "), "\n")
+  cat("  Sensitivity prior:    ", format_beta_prior(x$sens), "\n")
+  cat("  Specificity prior:    ", format_beta_prior(x$spec), "\n")
+  invisible(x)
+}
+
+#' @title Beta Prior Specification
+#'
+#' @description Specifies a Beta prior, for use as the sensitivity or
+#'   specificity prior in \link{estimate_test}. Give either the shape
+#'   parameters (`shape1` and `shape2`) or the mean and standard deviation
+#'   (`mean` and `sd`), not both. A mean \eqn{m} and standard deviation
+#'   \eqn{s} are converted to shape parameters with
+#'   \eqn{k = m(1 - m) / s^2 - 1}, `shape1` \eqn{= mk} and
+#'   `shape2` \eqn{= (1 - m)k}. A warning is given if either shape parameter
+#'   is below 1, because the density is then unbounded at 0 or 1.
+#'
+#' @param shape1,shape2 Positive numbers giving the shape parameters of the
+#'   Beta distribution.
+#' @param mean Number strictly between 0 and 1 giving the mean of the Beta
+#'   distribution.
+#' @param sd Positive number giving the standard deviation of the Beta
+#'   distribution. It must be less than `sqrt(mean * (1 - mean))`.
+#' @returns A numeric vector `c(shape1, shape2)` of class `hestia_beta_prior`.
+#'
+#' @examples
+#' beta_prior(shape1 = 9, shape2 = 1)
+#' beta_prior(mean = 0.9, sd = 0.05)
+#'
+#' @export
+beta_prior <- function(shape1 = NULL, shape2 = NULL, mean = NULL, sd = NULL) {
+  is_pos_number <- function(v) {
+    is.numeric(v) && length(v) == 1 && !is.na(v) && is.finite(v) && v > 0
+  }
+  use_shape <- !is.null(shape1) || !is.null(shape2)
+  use_moments <- !is.null(mean) || !is.null(sd)
+
+  if (use_shape == use_moments) {
+    stop(
+      "Specify either 'shape1' and 'shape2', or 'mean' and 'sd', but not both."
+    )
+  }
+
+  if (use_shape) {
+    if (!is_pos_number(shape1) || !is_pos_number(shape2)) {
+      stop("'shape1' and 'shape2' must each be a single positive number.")
+    }
+  } else {
+    if (!is_pos_number(mean) || mean >= 1) {
+      stop("'mean' must be a single number strictly between 0 and 1.")
+    }
+    if (!is_pos_number(sd)) {
+      stop("'sd' must be a single positive number.")
+    }
+    max_sd <- sqrt(mean * (1 - mean))
+    if (sd >= max_sd) {
+      stop(
+        "No Beta distribution has mean ",
+        format(mean),
+        " and standard deviation ",
+        format(sd),
+        ": 'sd' must be less than ",
+        format(signif(max_sd, 4)),
+        " for this mean."
+      )
+    }
+    k <- mean * (1 - mean) / sd^2 - 1
+    shape1 <- mean * k
+    shape2 <- (1 - mean) * k
+  }
+
+  if (shape1 < 1 || shape2 < 1) {
+    warning(
+      "Beta prior has a shape parameter below 1 (",
+      format_beta_prior(c(shape1, shape2)),
+      "), so its density is unbounded at 0 or 1.",
+      call. = FALSE
+    )
+  }
+
+  structure(c(shape1 = shape1, shape2 = shape2), class = "hestia_beta_prior")
+}
+
+#' @title Print a Beta Prior Specification
+#'
+#' @description Prints a \link{beta_prior} specification, giving its shape
+#'   parameters, mean and standard deviation.
+#'
+#' @param x A `hestia_beta_prior` object from \link{beta_prior}.
+#' @param ... Unused.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+#' @export
+print.hestia_beta_prior <- function(x, ...) {
+  cat("<hestia beta prior>", format_beta_prior(x), "\n")
+  invisible(x)
+}
+
+#' @title Format a Beta Prior
+#'
+#' @description Describes a Beta prior by its shape parameters, mean and
+#'   standard deviation, as in `"Beta(9, 1): mean 0.9, SD 0.0905"`.
+#'
+#' @param x Numeric vector `c(shape1, shape2)`, such as a `hestia_beta_prior`.
+#' @returns A character string.
+#'
+#' @keywords internal
+#' @noRd
+format_beta_prior <- function(x) {
+  a <- unname(x[[1]])
+  b <- unname(x[[2]])
+  mu <- a / (a + b)
+  sd <- sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  sprintf(
+    "Beta(%s, %s): mean %s, SD %s",
+    format(signif(a, 4)),
+    format(signif(b, 4)),
+    format(signif(mu, 3)),
+    format(signif(sd, 3))
   )
 }
 
@@ -874,7 +1027,9 @@ make_stan_data <- function(
       }
       pos_state[match(i, est_test), ] <- states %in% obs$positive
     } else {
-      if (anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)) {
+      if (
+        anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)
+      ) {
         stop(
           "Observation '",
           nm,
@@ -953,8 +1108,8 @@ make_stan_data <- function(
     n_est = length(est_test),
     est_test = array(as.integer(est_test)),
     pos_state = pos_state,
-    se_prior = est_prior("se"),
-    sp_prior = est_prior("sp"),
+    se_prior = est_prior("sens"),
+    sp_prior = est_prior("spec"),
     init_probs = init_probs,
     epsilon = epsilon,
     n_ih_inf_prob = ifelse(
