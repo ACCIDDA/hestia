@@ -749,7 +749,10 @@ estimate_test <- function(positive, se, sp) {
   )
   for (prior in list(se = se, sp = sp)) {
     if (
-      !is.numeric(prior) || length(prior) != 2 || anyNA(prior) || any(prior <= 0)
+      !is.numeric(prior) ||
+        length(prior) != 2 ||
+        anyNA(prior) ||
+        any(prior <= 0)
     ) {
       stop("'se' and 'sp' must each be two positive numbers, c(a, b).")
     }
@@ -874,7 +877,9 @@ make_stan_data <- function(
       }
       pos_state[match(i, est_test), ] <- states %in% obs$positive
     } else {
-      if (anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)) {
+      if (
+        anyDuplicated(colnames(obs)) > 0 || !setequal(colnames(obs), states)
+      ) {
         stop(
           "Observation '",
           nm,
