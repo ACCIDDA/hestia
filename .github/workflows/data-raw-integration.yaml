@@ -39,7 +39,13 @@ jobs:
       - name: Install dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgload, any::testthat
+          # Pin RcppEigen as in .github/actions/setup-hestia/action.yaml:
+          # 0.5.0.1-1 breaks Stan model compilation (stan-dev/rstan#1204).
+          # Remove the pin once rstan/StanHeaders support it.
+          extra-packages: |
+            any::pkgload
+            any::testthat
+            RcppEigen@0.3.4.0.2
           needs: check
 
       # The package is compiled once, by load_all() below; restore the cached
