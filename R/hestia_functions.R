@@ -1387,7 +1387,10 @@ rename_chains <- function(inf_model, model_output, save_llik, save_states) {
   # Names of tests with estimated sensitivity and specificity (NULL if none;
   # sprintf, unlike paste0, returns nothing for NULL)
   est_names <- rownames(model_output$stan_data$se_prior)
-  obs_names <- c(sprintf("sp_%s", est_names), sprintf("se_%s", est_names))
+  obs_names <- c(
+    sprintf("spec_%s", est_names),
+    sprintf("sens_%s", est_names)
+  )
 
   # Extract chains. format = "draws" hands back a posterior draws_array with the
   # chain structure intact, whichever backend produced the fit, so this needs no
