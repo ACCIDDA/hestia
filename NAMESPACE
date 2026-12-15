@@ -2,11 +2,13 @@
 
 S3method(print,hestia_beta_prior)
 S3method(print,hestia_estimated_test)
+S3method(print,hestia_normal_prior)
 export(beta_prior)
 export(estimate_test)
 export(get_transmission_details)
 export(make_infection_model)
 export(make_observation_model)
+export(normal_prior)
 export(progress)
 export(run_model)
 export(stan_options)

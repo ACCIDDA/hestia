@@ -9,6 +9,16 @@
   by shape parameters (`shape1`, `shape2`) or by mean and standard deviation
   (`mean`, `sd`). It warns when a shape parameter is below 1, and printing a
   prior or an `estimate_test()` specification shows both forms.
+* New `normal_prior()` specifies normal priors on the logit scale. Set the
+  priors on the intra- and extra-household infection probabilities with the new
+  `ih_prior` and `eh_prior` arguments of `make_infection_model()`, and the
+  priors on covariate slopes with the new `ih_cov_prior` and `eh_cov_prior`
+  arguments of `run_model()`. `make_infection_model()` warns when an
+  infection probability prior has a standard deviation above 1.5.
+* The default priors have changed. The logit infection probabilities now have
+  Normal(-3, 1.5) priors (previously Normal(-3, 3)), and the covariate slopes
+  have Normal(0, 2) priors (previously Normal(0, 3)). Fits with default
+  priors will differ from earlier versions.
 
 # hestia 0.1.0
 
