@@ -17,6 +17,8 @@ navbar:
         - text: "User Guides & Deep Dives"
         - text: "Multiple Infection Compartments"
           href: articles/multiple_infection_compartments.html
+        - text: "Estimating Test Sensitivity and Specificity"
+          href: articles/estimate-test-characteristics.html
         - text: "Parallel & HPC Computation"
           href: articles/parallel-hpc.html
 
