@@ -567,7 +567,11 @@ test_that("estimated sensitivity and specificity are returned by name", {
   skip_on_cran()
 
   obs_mod <- make_observation_model(
-    pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+    pcr = estimate_test(
+      positive = "I",
+      sens = beta_prior(shape1 = 9, shape2 = 1),
+      spec = beta_prior(shape1 = 19, shape2 = 1)
+    ),
     igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
   )
 
@@ -583,10 +587,10 @@ test_that("estimated sensitivity and specificity are returned by name", {
 
   expect_setequal(
     posterior::variables(model_out),
-    c("eh_prob", "ih_prob", "gamma", "sp_pcr", "se_pcr")
+    c("eh_prob", "ih_prob", "gamma", "spec_pcr", "sens_pcr")
   )
   # Sensitivity always exceeds the false-positive rate
-  se <- as.numeric(model_out[,, "se_pcr"])
-  sp <- as.numeric(model_out[,, "sp_pcr"])
-  expect_true(all(se > 1 - sp))
+  sens <- as.numeric(model_out[,, "sens_pcr"])
+  spec <- as.numeric(model_out[,, "spec_pcr"])
+  expect_true(all(sens > 1 - spec))
 })

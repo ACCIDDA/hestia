@@ -412,6 +412,8 @@ data {
   real epsilon; // small number to avoid log(0) issues
   int n_ih_inf_prob; // number of intra-household infection probabilties to fit, either 1 or equal to the number of infectious compartments
   int n_eh_inf_prob; // number of extra-household infection probabilties to fit, either 1 or equal to the number of infectious compartments
+  vector[2] ih_prior; // Normal(mean, sd) prior on the intra-household logit intercepts (beta0_ih)
+  vector[2] eh_prior; // Normal(mean, sd) prior on the extra-household logit intercepts (beta0_eh)
 
   int<lower=0, upper=1> save_llik; // if 1, write per-household log-likelihood (llik_final) in generated quantities
   int<lower=0, upper=1> save_states; // if 1, write per-participant log forward probabilities (logalpha) in generated quantities
@@ -448,8 +450,8 @@ transformed parameters {
 
 model {
 
-  beta0_eh ~ normal(-3,3);
-  beta0_ih ~ normal(-3,3);
+  beta0_eh ~ normal(eh_prior[1], eh_prior[2]);
+  beta0_ih ~ normal(ih_prior[1], ih_prior[2]);
   spec ~ beta(sp_prior[, 1], sp_prior[, 2]);
   sens ~ beta(se_prior[, 1], se_prior[, 2]);
 

@@ -307,6 +307,17 @@ transmit <- function(from, to, source = NA, split = NA) {
 #' @param mult_eh_inf_probs If FALSE then all extra-household infection
 #' probabilities are shared across infectious compartments. If TRUE, each
 #' infection compartment has a distinct probability.
+#' @param ih_prior Normal prior on the logit of the intra-household infection
+#'   probability, created with \link{normal_prior}. When covariates are used it
+#'   is the prior on the intercept, the logit probability when all covariates
+#'   are 0. When `mult_ih_inf_probs = TRUE`, the same prior applies to each
+#'   infectious compartment's probability. Defaults to
+#'   `normal_prior(mean = -3, sd = 1.5)`. A warning is given if the standard
+#'   deviation is above 1.5, because the implied prior on the probability
+#'   scale then puts substantial weight near 0 and 1.
+#' @param eh_prior Normal prior on the logit of the extra-household infection
+#'   probability, created with \link{normal_prior}, as for `ih_prior`.
+#'   Defaults to `normal_prior(mean = -3, sd = 1.5)`.
 #' @returns A data frame with a row for each unique transition in the infection
 #' process model and the following columns:
 #'  - "from", the name of the origin compartment
@@ -320,11 +331,21 @@ transmit <- function(from, to, source = NA, split = NA) {
 #'  - "mult_ih_inf_probs", a logical indicator for whether infectious compartments
 #'  have separate (`TRUE`) or shared (`FALSE`) intra-household infection
 #'  probabilities
+#'  - "mult_eh_inf_probs", the same for extra-household infection probabilities
+#'  - "ih_prior_mean", "ih_prior_sd", "eh_prior_mean" and "eh_prior_sd", the
+#'  normal priors on the logit infection probabilities
 #'
 #' @examples
 #' # Basic SIR model with recovery rate gamma to be fit
 #' make_infection_model(transmit(from = "S", to = "I"),
 #'                      progress(from = "I", to = "R", gamma = NA))
+#'
+#' @examples
+#' # The same model with a tighter prior on the intra-household infection
+#' # probability
+#' make_infection_model(transmit(from = "S", to = "I"),
+#'                      progress(from = "I", to = "R", gamma = NA),
+#'                      ih_prior = normal_prior(mean = -2, sd = 1))
 #'
 #' @examples
 #' # Split the infectious compartment into symptomatic (I_s) and asymptomatic
@@ -344,13 +365,17 @@ transmit <- function(from, to, source = NA, split = NA) {
 make_infection_model <- function(
   ...,
   mult_ih_inf_probs = FALSE,
-  mult_eh_inf_probs = FALSE
+  mult_eh_inf_probs = FALSE,
+  ih_prior = normal_prior(mean = -3, sd = 1.5),
+  eh_prior = normal_prior(mean = -3, sd = 1.5)
 ) {
   .dots <- list(...)
 
   # Entry-level input validation
   checkmate::assert_flag(mult_ih_inf_probs, .var.name = "mult_ih_inf_probs")
   checkmate::assert_flag(mult_eh_inf_probs, .var.name = "mult_eh_inf_probs")
+  check_intercept_prior(ih_prior, "ih_prior")
+  check_intercept_prior(eh_prior, "eh_prior")
   if (length(.dots) == 0) {
     stop(
       "At least one transmit() or progress() transition must be supplied."
@@ -367,6 +392,10 @@ make_infection_model <- function(
   out <- dplyr::bind_rows(.dots)
   out$mult_ih_inf_probs <- mult_ih_inf_probs
   out$mult_eh_inf_probs <- mult_eh_inf_probs
+  out$ih_prior_mean <- ih_prior[["mean"]]
+  out$ih_prior_sd <- ih_prior[["sd"]]
+  out$eh_prior_mean <- eh_prior[["mean"]]
+  out$eh_prior_sd <- eh_prior[["sd"]]
 
   # Check that there is at least one transmit input
   if (!("source" %in% names(out))) {
@@ -447,6 +476,11 @@ graph_connected <- function(graph) {
 #'  - "mult_ih_inf_probs", indicator for whether infectious states have shared or
 #'  separate inta-household infection probabilities. If FALSE then all infection
 #'  probabilities are shared across infectious compartments.
+#'  - "mult_eh_inf_probs", the same for extra-household infection probabilities
+#'  - "compete", indicators for competing transitions
+#'  - "ih_prior" and "eh_prior", numeric vectors `c(mean, sd)` giving the
+#'  normal priors on the logit intra- and extra-household infection
+#'  probabilities
 #'
 #' @examples
 #' # Split the infectious compartment into symptomatic (I_s) and asymptomatic
@@ -647,8 +681,32 @@ get_transmission_details <- function(inf_model) {
     ),
     mult_ih_inf_probs = inf_model$mult_ih_inf_probs[1],
     mult_eh_inf_probs = inf_model$mult_eh_inf_probs[1],
-    compete = compete
+    compete = compete,
+    ih_prior = intercept_prior_from_model(inf_model, "ih"),
+    eh_prior = intercept_prior_from_model(inf_model, "eh")
   )
+}
+
+#' @title Read an Intercept Prior From an Infection Model
+#'
+#' @description Gets the normal prior on the intra- or extra-household logit
+#'   infection probability stored in an infection model. Models without the
+#'   prior columns, such as ones built before they were added, get the default
+#'   `normal_prior(mean = -3, sd = 1.5)`.
+#'
+#' @param inf_model Infection process model object from
+#'   \link{make_infection_model}.
+#' @param type Either `"ih"` or `"eh"`.
+#' @returns Numeric vector `c(mean = , sd = )`.
+#'
+#' @keywords internal
+#' @noRd
+intercept_prior_from_model <- function(inf_model, type) {
+  cols <- paste0(type, c("_prior_mean", "_prior_sd"))
+  if (!all(cols %in% names(inf_model))) {
+    return(c(mean = -3, sd = 1.5))
+  }
+  c(mean = inf_model[[cols[1]]][1], sd = inf_model[[cols[2]]][1])
 }
 
 #' @title Make Observation Process Model
@@ -677,7 +735,11 @@ get_transmission_details <- function(inf_model) {
 #'
 #' # Estimate PCR sensitivity and specificity, keeping IgG fixed.
 #' make_observation_model(
-#'   pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+#'   pcr = estimate_test(
+#'     positive = "I",
+#'     sens = beta_prior(shape1 = 9, shape2 = 1),
+#'     spec = beta_prior(shape1 = 19, shape2 = 1)
+#'   ),
 #'   igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
 #' )
 #'
@@ -729,17 +791,28 @@ make_observation_model <- function(...) {
 #'
 #' @param positive Character vector of compartments in which the target is
 #'   present, so the test should be positive.
-#' @param se Numeric vector `c(a, b)` giving the Beta(a, b) prior on sensitivity.
-#' @param sp Numeric vector `c(a, b)` giving the Beta(a, b) prior on
-#'   specificity.
+#' @param sens Beta prior on sensitivity, created with \link{beta_prior}.
+#' @param spec Beta prior on specificity, created with \link{beta_prior}.
 #' @returns A list of class `hestia_estimated_test`.
 #'
 #' @importFrom checkmate assert_character
 #' @examples
-#' estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1))
+#' # Priors given by shape parameters
+#' estimate_test(
+#'   positive = "I",
+#'   sens = beta_prior(shape1 = 9, shape2 = 1),
+#'   spec = beta_prior(shape1 = 19, shape2 = 1)
+#' )
+#'
+#' # Priors given by mean and standard deviation
+#' estimate_test(
+#'   positive = "I",
+#'   sens = beta_prior(mean = 0.9, sd = 0.05),
+#'   spec = beta_prior(mean = 0.95, sd = 0.03)
+#' )
 #'
 #' @export
-estimate_test <- function(positive, se, sp) {
+estimate_test <- function(positive, sens, spec) {
   checkmate::assert_character(
     positive,
     min.len = 1,
@@ -747,21 +820,300 @@ estimate_test <- function(positive, se, sp) {
     any.missing = FALSE,
     unique = TRUE
   )
-  for (prior in list(se = se, sp = sp)) {
-    if (
-      !is.numeric(prior) ||
-        length(prior) != 2 ||
-        anyNA(prior) ||
-        any(prior <= 0)
-    ) {
-      stop("'se' and 'sp' must each be two positive numbers, c(a, b).")
+  priors <- list(sens = sens, spec = spec)
+  for (nm in names(priors)) {
+    if (!inherits(priors[[nm]], "hestia_beta_prior")) {
+      stop("'", nm, "' must be specified with beta_prior().")
     }
   }
 
   structure(
-    list(positive = positive, se = se, sp = sp),
+    list(positive = positive, sens = sens, spec = spec),
     class = "hestia_estimated_test"
   )
+}
+
+#' @title Print an Estimated Test Specification
+#'
+#' @description Prints the positive compartments and the sensitivity and
+#'   specificity priors of an \link{estimate_test} specification, giving each
+#'   prior's shape parameters, mean and standard deviation.
+#'
+#' @param x A `hestia_estimated_test` object from \link{estimate_test}.
+#' @param ... Unused.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+#' @export
+print.hestia_estimated_test <- function(x, ...) {
+  cat("<hestia estimated test>\n")
+  cat("  Positive compartments:", paste(x$positive, collapse = ", "), "\n")
+  cat("  Sensitivity prior:    ", format_beta_prior(x$sens), "\n")
+  cat("  Specificity prior:    ", format_beta_prior(x$spec), "\n")
+  invisible(x)
+}
+
+#' @title Beta Prior Specification
+#'
+#' @description Specifies a Beta prior, for use as the sensitivity or
+#'   specificity prior in \link{estimate_test}. Give either the shape
+#'   parameters (`shape1` and `shape2`) or the mean and standard deviation
+#'   (`mean` and `sd`), not both. A mean \eqn{m} and standard deviation
+#'   \eqn{s} are converted to shape parameters with
+#'   \eqn{k = m(1 - m) / s^2 - 1}, `shape1` \eqn{= mk} and
+#'   `shape2` \eqn{= (1 - m)k}. A warning is given if either shape parameter
+#'   is below 1, because the density is then unbounded at 0 or 1.
+#'
+#' @param shape1,shape2 Positive numbers giving the shape parameters of the
+#'   Beta distribution.
+#' @param mean Number strictly between 0 and 1 giving the mean of the Beta
+#'   distribution.
+#' @param sd Positive number giving the standard deviation of the Beta
+#'   distribution. It must be less than `sqrt(mean * (1 - mean))`.
+#' @returns A numeric vector `c(shape1, shape2)` of class `hestia_beta_prior`.
+#'
+#' @examples
+#' beta_prior(shape1 = 9, shape2 = 1)
+#' beta_prior(mean = 0.9, sd = 0.05)
+#'
+#' @export
+beta_prior <- function(shape1 = NULL, shape2 = NULL, mean = NULL, sd = NULL) {
+  is_pos_number <- function(v) {
+    is.numeric(v) && length(v) == 1 && !is.na(v) && is.finite(v) && v > 0
+  }
+  use_shape <- !is.null(shape1) || !is.null(shape2)
+  use_moments <- !is.null(mean) || !is.null(sd)
+
+  if (use_shape == use_moments) {
+    stop(
+      "Specify either 'shape1' and 'shape2', or 'mean' and 'sd', but not both."
+    )
+  }
+
+  if (use_shape) {
+    if (!is_pos_number(shape1) || !is_pos_number(shape2)) {
+      stop("'shape1' and 'shape2' must each be a single positive number.")
+    }
+  } else {
+    if (!is_pos_number(mean) || mean >= 1) {
+      stop("'mean' must be a single number strictly between 0 and 1.")
+    }
+    if (!is_pos_number(sd)) {
+      stop("'sd' must be a single positive number.")
+    }
+    max_sd <- sqrt(mean * (1 - mean))
+    if (sd >= max_sd) {
+      stop(
+        "No Beta distribution has mean ",
+        format(mean),
+        " and standard deviation ",
+        format(sd),
+        ": 'sd' must be less than ",
+        format(signif(max_sd, 4)),
+        " for this mean."
+      )
+    }
+    k <- mean * (1 - mean) / sd^2 - 1
+    shape1 <- mean * k
+    shape2 <- (1 - mean) * k
+  }
+
+  if (shape1 < 1 || shape2 < 1) {
+    warning(
+      "Beta prior has a shape parameter below 1 (",
+      format_beta_prior(c(shape1, shape2)),
+      "), so its density is unbounded at 0 or 1.",
+      call. = FALSE
+    )
+  }
+
+  structure(c(shape1 = shape1, shape2 = shape2), class = "hestia_beta_prior")
+}
+
+#' @title Print a Beta Prior Specification
+#'
+#' @description Prints a \link{beta_prior} specification, giving its shape
+#'   parameters, mean and standard deviation.
+#'
+#' @param x A `hestia_beta_prior` object from \link{beta_prior}.
+#' @param ... Unused.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+#' @export
+print.hestia_beta_prior <- function(x, ...) {
+  cat("<hestia beta prior>", format_beta_prior(x), "\n")
+  invisible(x)
+}
+
+#' @title Format a Beta Prior
+#'
+#' @description Describes a Beta prior by its shape parameters, mean and
+#'   standard deviation, as in `"Beta(9, 1): mean 0.9, SD 0.0905"`.
+#'
+#' @param x Numeric vector `c(shape1, shape2)`, such as a `hestia_beta_prior`.
+#' @returns A character string.
+#'
+#' @keywords internal
+#' @noRd
+format_beta_prior <- function(x) {
+  a <- unname(x[[1]])
+  b <- unname(x[[2]])
+  mu <- a / (a + b)
+  sd <- sqrt(a * b / ((a + b)^2 * (a + b + 1)))
+  sprintf(
+    "Beta(%s, %s): mean %s, SD %s",
+    format(signif(a, 4)),
+    format(signif(b, 4)),
+    format(signif(mu, 3)),
+    format(signif(sd, 3))
+  )
+}
+
+#' @title Normal Prior Specification
+#'
+#' @description Specifies a normal prior on the logit scale, for the household
+#'   infection probabilities (`ih_prior` and `eh_prior` in
+#'   \link{make_infection_model}) and the covariate slopes (`ih_cov_prior` and
+#'   `eh_cov_prior` in \link{run_model}).
+#'
+#'   For an infection probability the prior is on the logit of the probability.
+#'   With covariates it is the prior on the intercept, the logit probability
+#'   when all covariates are 0. For a covariate slope it is the prior on the
+#'   log odds ratio for a one-unit increase in the covariate. Printing the prior
+#'   shows what it implies on both of these scales.
+#'
+#' @param mean Single finite number giving the mean of the normal distribution.
+#' @param sd Single finite positive number giving the standard deviation of the
+#'   normal distribution.
+#' @returns A numeric vector `c(mean, sd)` of class `hestia_normal_prior`.
+#'
+#' @examples
+#' # Default prior on the household infection probabilities
+#' normal_prior(mean = -3, sd = 1.5)
+#'
+#' # Default prior on the covariate slopes
+#' normal_prior(mean = 0, sd = 2)
+#'
+#' @export
+normal_prior <- function(mean, sd) {
+  is_number <- function(v) {
+    is.numeric(v) && length(v) == 1 && is.finite(v)
+  }
+  if (!is_number(mean)) {
+    stop("'mean' must be a single finite number.")
+  }
+  if (!is_number(sd) || sd <= 0) {
+    stop("'sd' must be a single finite positive number.")
+  }
+  structure(c(mean = mean, sd = sd), class = "hestia_normal_prior")
+}
+
+#' @title Print a Normal Prior Specification
+#'
+#' @description Prints a \link{normal_prior} specification, with the median
+#'   and 95% interval it implies for a probability (when used as a logit
+#'   intercept) and for an odds ratio (when used as a covariate slope).
+#'
+#' @param x A `hestia_normal_prior` object from \link{normal_prior}.
+#' @param ... Unused.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+#' @export
+print.hestia_normal_prior <- function(x, ...) {
+  m <- x[["mean"]]
+  s <- x[["sd"]]
+  q <- m + c(0, -1, 1) * stats::qnorm(0.975) * s
+  fmt <- function(v) format(signif(v, 3))
+  cat("<hestia normal prior>", format_normal_prior(x), "on the logit scale\n")
+  cat(
+    "  As an infection probability: median ",
+    fmt(plogis(q[1])),
+    ", 95% interval ",
+    fmt(plogis(q[2])),
+    " to ",
+    fmt(plogis(q[3])),
+    "\n",
+    sep = ""
+  )
+  cat(
+    "  As a covariate odds ratio:   median ",
+    fmt(exp(q[1])),
+    ", 95% interval ",
+    fmt(exp(q[2])),
+    " to ",
+    fmt(exp(q[3])),
+    "\n",
+    sep = ""
+  )
+  invisible(x)
+}
+
+#' @title Format a Normal Prior
+#'
+#' @description Describes a normal prior by its mean and standard deviation,
+#'   as in `"Normal(-3, 1.5)"`.
+#'
+#' @param x Numeric vector `c(mean, sd)`, such as a `hestia_normal_prior`.
+#' @returns A character string.
+#'
+#' @keywords internal
+#' @noRd
+format_normal_prior <- function(x) {
+  sprintf(
+    "Normal(%s, %s)",
+    format(signif(unname(x[[1]]), 4)),
+    format(signif(unname(x[[2]]), 4))
+  )
+}
+
+#' @title Check a Normal Prior Argument
+#'
+#' @description Stops unless `x` was created with \link{normal_prior}.
+#'
+#' @param x Object to check.
+#' @param arg Character name of the argument, for the error message.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+check_normal_prior <- function(x, arg) {
+  if (!inherits(x, "hestia_normal_prior")) {
+    stop("'", arg, "' must be specified with normal_prior().", call. = FALSE)
+  }
+  invisible(x)
+}
+
+#' @title Check an Infection Probability Prior Argument
+#'
+#' @description Stops unless `x` was created with \link{normal_prior}, and
+#'   warns if its standard deviation is above 1.5. On the logit scale such a
+#'   prior puts substantial weight on infection probabilities near 0 and 1.
+#'
+#' @param x Object to check.
+#' @param arg Character name of the argument, for the messages.
+#' @returns `x`, invisibly.
+#'
+#' @keywords internal
+#' @noRd
+check_intercept_prior <- function(x, arg) {
+  check_normal_prior(x, arg)
+  if (x[["sd"]] > 1.5) {
+    warning(
+      "'",
+      arg,
+      "' (",
+      format_normal_prior(x),
+      ") has a standard deviation above 1.5 on the logit scale, so it puts ",
+      "substantial prior weight on infection probabilities near 0 and 1.",
+      call. = FALSE
+    )
+  }
+  invisible(x)
 }
 
 
@@ -788,6 +1140,9 @@ estimate_test <- function(positive, se, sp) {
 #'   intra-household covariates for each participant
 #' @param eh_cov NULL for run without covariates, otherwise data frame with
 #'   extra-household covariates for each participant
+#' @param ih_cov_prior,eh_cov_prior Normal priors on the intra- and
+#'   extra-household covariate slopes, created with \link{normal_prior}. Only
+#'   passed to Stan when covariates are used.
 #' @returns A list with data elements for input to stan model.
 #'
 #' @global hh_id
@@ -810,8 +1165,12 @@ make_stan_data <- function(
   t_start = 1,
   epsilon = 1e-10,
   ih_cov = NULL,
-  eh_cov = NULL
+  eh_cov = NULL,
+  ih_cov_prior = normal_prior(mean = 0, sd = 2),
+  eh_cov_prior = normal_prior(mean = 0, sd = 2)
 ) {
+  check_normal_prior(ih_cov_prior, "ih_cov_prior")
+  check_normal_prior(eh_cov_prior, "eh_cov_prior")
   inf_details <- get_transmission_details(inf_model)
 
   if (sum(data$t < t_start) > 0) {
@@ -958,8 +1317,8 @@ make_stan_data <- function(
     n_est = length(est_test),
     est_test = array(as.integer(est_test)),
     pos_state = pos_state,
-    se_prior = est_prior("se"),
-    sp_prior = est_prior("sp"),
+    se_prior = est_prior("sens"),
+    sp_prior = est_prior("spec"),
     init_probs = init_probs,
     epsilon = epsilon,
     n_ih_inf_prob = ifelse(
@@ -971,7 +1330,9 @@ make_stan_data <- function(
       inf_details$mult_eh_inf_probs,
       length(inf_details$inf_states),
       1
-    )
+    ),
+    ih_prior = as.numeric(inf_details$ih_prior),
+    eh_prior = as.numeric(inf_details$eh_prior)
   )
 
   # Get covariate information if applicable
@@ -989,7 +1350,9 @@ make_stan_data <- function(
           k_ih = k_ih,
           x_ih = x_ih,
           k_eh = k_eh,
-          x_eh = x_eh
+          x_eh = x_eh,
+          ih_cov_prior = as.numeric(unclass(ih_cov_prior)),
+          eh_cov_prior = as.numeric(unclass(eh_cov_prior))
         )
       )
     } else {
@@ -1037,6 +1400,13 @@ make_stan_data <- function(
 #'   `FALSE`, `logalpha` is a 0x0 matrix.
 #' @param stan_opts a named list of Stan sampler options, as produced by
 #'   [stan_options()] (for example `stan_options(iter = 1000)`).
+#' @param ih_cov_prior Normal prior on each intra-household covariate slope,
+#'   on the log odds ratio scale, created with \link{normal_prior}. Defaults to
+#'   `normal_prior(mean = 0, sd = 2)`. Used only when covariates are supplied.
+#'   The priors on the infection probabilities themselves are set in
+#'   \link{make_infection_model}.
+#' @param eh_cov_prior Normal prior on each extra-household covariate slope, as
+#'   for `ih_cov_prior`. Defaults to `normal_prior(mean = 0, sd = 2)`.
 #' @returns `draws_array` object with chains for each model parameter
 #'
 #' @examplesIf interactive()
@@ -1074,7 +1444,9 @@ run_model <- function(
   init = NULL,
   save_llik = FALSE,
   save_states = FALSE,
-  stan_opts = stan_options()
+  stan_opts = stan_options(),
+  ih_cov_prior = normal_prior(mean = 0, sd = 2),
+  eh_cov_prior = normal_prior(mean = 0, sd = 2)
 ) {
   # Entry-level input validation
   check_models(inf_model, obs_model)
@@ -1082,6 +1454,19 @@ run_model <- function(
   check_init_probs(init_probs)
   checkmate::assert_flag(save_llik)
   checkmate::assert_flag(save_states)
+  check_normal_prior(ih_cov_prior, "ih_cov_prior")
+  check_normal_prior(eh_cov_prior, "eh_cov_prior")
+  if (
+    is.null(ih_cov) &&
+      is.null(eh_cov) &&
+      (!missing(ih_cov_prior) || !missing(eh_cov_prior))
+  ) {
+    warning(
+      "'ih_cov_prior' and 'eh_cov_prior' are ignored because no covariates ",
+      "were supplied.",
+      call. = FALSE
+    )
+  }
   checkmate::assert_list(stan_opts, .var.name = "stan_opts")
   if (length(stan_opts) > 0 && is.null(names(stan_opts))) {
     stop(
@@ -1098,7 +1483,9 @@ run_model <- function(
     t_start,
     epsilon,
     ih_cov,
-    eh_cov
+    eh_cov,
+    ih_cov_prior,
+    eh_cov_prior
   )
 
   # Whether the generated-quantities block writes the per-household
@@ -1237,7 +1624,10 @@ rename_chains <- function(inf_model, model_output, save_llik, save_states) {
   # Names of tests with estimated sensitivity and specificity (NULL if none;
   # sprintf, unlike paste0, returns nothing for NULL)
   est_names <- rownames(model_output$stan_data$se_prior)
-  obs_names <- c(sprintf("sp_%s", est_names), sprintf("se_%s", est_names))
+  obs_names <- c(
+    sprintf("spec_%s", est_names),
+    sprintf("sens_%s", est_names)
+  )
 
   # Extract chains. format = "draws" hands back a posterior draws_array with the
   # chain structure intact, whichever backend produced the fit, so this needs no

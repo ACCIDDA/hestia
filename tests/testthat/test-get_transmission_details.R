@@ -18,7 +18,9 @@ test_that("returns the documented list structure for a basic SIR model", {
       "inf_states",
       "mult_ih_inf_probs",
       "mult_eh_inf_probs",
-      "compete"
+      "compete",
+      "ih_prior",
+      "eh_prior"
     )
   )
 })
