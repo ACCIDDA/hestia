@@ -21,6 +21,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>User Guides &amp; Deep Dives</h6></li>
     <li><a class="dropdown-item" href="../articles/multiple_infection_compartments.html">Multiple Infection Compartments</a></li>
+    <li><a class="dropdown-item" href="../articles/estimate-test-characteristics.html">Estimating Test Sensitivity and Specificity</a></li>
     <li><a class="dropdown-item" href="../articles/parallel-hpc.html">Parallel &amp; HPC Computation</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -46,6 +47,13 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="hestia-development-version">hestia (development version)<a class="anchor" aria-label="anchor" href="#hestia-development-version"></a></h2>
+<ul><li>New <code><a href="../reference/estimate_test.html">estimate_test()</a></code> lets <code><a href="../reference/make_observation_model.html">make_observation_model()</a></code> estimate a test’s sensitivity and specificity instead of fixing them. Give the compartments in which the test should be positive, and Beta priors on sensitivity (<code>sens</code>) and specificity (<code>spec</code>). Sensitivity is constrained to exceed one minus specificity. Posterior draws are returned as <code>sens_&lt;test&gt;</code> and <code>spec_&lt;test&gt;</code>.</li>
+<li>New <code><a href="../reference/beta_prior.html">beta_prior()</a></code> specifies the Beta priors for <code><a href="../reference/estimate_test.html">estimate_test()</a></code>, either by shape parameters (<code>shape1</code>, <code>shape2</code>) or by mean and standard deviation (<code>mean</code>, <code>sd</code>). It warns when a shape parameter is below 1, and printing a prior or an <code><a href="../reference/estimate_test.html">estimate_test()</a></code> specification shows both forms.</li>
+<li>New <code><a href="../reference/normal_prior.html">normal_prior()</a></code> specifies normal priors on the logit scale. Set the priors on the intra- and extra-household infection probabilities with the new <code>ih_prior</code> and <code>eh_prior</code> arguments of <code><a href="../reference/make_infection_model.html">make_infection_model()</a></code>, and the priors on covariate slopes with the new <code>ih_cov_prior</code> and <code>eh_cov_prior</code> arguments of <code><a href="../reference/run_model.html">run_model()</a></code>. <code><a href="../reference/make_infection_model.html">make_infection_model()</a></code> warns when an infection probability prior has a standard deviation above 1.5.</li>
+<li>The default priors have changed. The logit infection probabilities now have Normal(-3, 1.5) priors (previously Normal(-3, 3)), and the covariate slopes have Normal(0, 2) priors (previously Normal(0, 3)). Fits with default priors will differ from earlier versions.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="hestia-010">hestia 0.1.0<a class="anchor" aria-label="anchor" href="#hestia-010"></a></h2><p class="text-muted">CRAN release: 2026-10-20</p>
 <ul><li>Stan fitting and draw extraction now use <code>flexstanr</code>. Configure automatic, scheduler-aware within-chain threading with <code>stan_options(threading = TRUE)</code>.</li>
 <li>First release.</li>
@@ -60,7 +68,8 @@
 <li>Bundled simulated datasets and fitted-draw fixtures for examples and the vignettes: <code>sir</code>, <code>sir_cov</code>, <code>siir</code>, and the <code>sir_res</code>, <code>sir_cov_res</code>, <code>siir_res</code> posterior draws.</li>
 <li>Vignettes: “SIR” and “multiple infection compartments”.</li>
 </ul></div>
-  </main></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">

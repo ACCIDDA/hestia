@@ -17,7 +17,9 @@ run_model(
   init = NULL,
   save_llik = FALSE,
   save_states = FALSE,
-  stan_opts = stan_options()
+  stan_opts = stan_options(),
+  ih_cov_prior = normal_prior(mean = 0, sd = 2),
+  eh_cov_prior = normal_prior(mean = 0, sd = 2)
 )
 ```
 
@@ -96,6 +98,21 @@ run_model(
   a named list of Stan sampler options, as produced by
   [`stan_options()`](https://accidda.github.io/flexstanr/reference/stan_options.html)
   (for example `stan_options(iter = 1000)`).
+
+- ih_cov_prior:
+
+  Normal prior on each intra-household covariate slope, on the log odds
+  ratio scale, created with
+  [normal_prior](https://accidda.github.io/hestia/reference/normal_prior.md).
+  Defaults to `normal_prior(mean = 0, sd = 2)`. Used only when
+  covariates are supplied. The priors on the infection probabilities
+  themselves are set in
+  [make_infection_model](https://accidda.github.io/hestia/reference/make_infection_model.md).
+
+- eh_cov_prior:
+
+  Normal prior on each extra-household covariate slope, as for
+  `ih_cov_prior`. Defaults to `normal_prior(mean = 0, sd = 2)`.
 
 ## Value
 

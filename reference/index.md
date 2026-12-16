@@ -2,6 +2,8 @@
 
 ## All functions
 
+- [`beta_prior()`](https://accidda.github.io/hestia/reference/beta_prior.md)
+  : Beta Prior Specification
 - [`estimate_test()`](https://accidda.github.io/hestia/reference/estimate_test.md)
   : Estimate Test Sensitivity and Specificity
 - [`get_transmission_details()`](https://accidda.github.io/hestia/reference/get_transmission_details.md)
@@ -13,6 +15,8 @@
   : Build Infection Process Model
 - [`make_observation_model()`](https://accidda.github.io/hestia/reference/make_observation_model.md)
   : Make Observation Process Model
+- [`normal_prior()`](https://accidda.github.io/hestia/reference/normal_prior.md)
+  : Normal Prior Specification
 - [`progress()`](https://accidda.github.io/hestia/reference/progress.md)
   : Define a non-infection transition
 - [`run_model()`](https://accidda.github.io/hestia/reference/run_model.md)

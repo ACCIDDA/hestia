@@ -21,6 +21,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>User Guides &amp; Deep Dives</h6></li>
     <li><a class="dropdown-item" href="../articles/multiple_infection_compartments.html">Multiple Infection Compartments</a></li>
+    <li><a class="dropdown-item" href="../articles/estimate-test-characteristics.html">Estimating Test Sensitivity and Specificity</a></li>
     <li><a class="dropdown-item" href="../articles/parallel-hpc.html">Parallel &amp; HPC Computation</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -60,7 +61,9 @@
 <span>  t_start <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  epsilon <span class="op">=</span> <span class="fl">1e-10</span>,</span>
 <span>  ih_cov <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  eh_cov <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  eh_cov <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ih_cov_prior <span class="op">=</span> <span class="fu"><a href="normal_prior.html">normal_prior</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  eh_cov_prior <span class="op">=</span> <span class="fu"><a href="normal_prior.html">normal_prior</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -111,6 +114,12 @@ intra-household covariates for each participant</p></dd>
 <dt id="arg-eh-cov">eh_cov<a class="anchor" aria-label="anchor" href="#arg-eh-cov"></a></dt>
 <dd><p>NULL for run without covariates, otherwise data frame with
 extra-household covariates for each participant</p></dd>
+
+
+<dt id="arg-ih-cov-prior-eh-cov-prior">ih_cov_prior, eh_cov_prior<a class="anchor" aria-label="anchor" href="#arg-ih-cov-prior-eh-cov-prior"></a></dt>
+<dd><p>Normal priors on the intra- and
+extra-household covariate slopes, created with <a href="normal_prior.html">normal_prior</a>. Only
+passed to Stan when covariates are used.</p></dd>
 
 </dl></div>
     <div class="section level2">

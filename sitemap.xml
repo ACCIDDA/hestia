@@ -5,12 +5,14 @@
 <url><loc>https://accidda.github.io/hestia/LICENSE-text.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/LICENSE.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/articles/SIR.html</loc></url>
+<url><loc>https://accidda.github.io/hestia/articles/estimate-test-characteristics.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/articles/index.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/articles/multiple_infection_compartments.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/articles/parallel-hpc.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/authors.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/index.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/news/index.html</loc></url>
+<url><loc>https://accidda.github.io/hestia/reference/beta_prior.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/check_init_probs.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/check_models.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/check_observation.html</loc></url>
@@ -28,6 +30,7 @@
 <url><loc>https://accidda.github.io/hestia/reference/make_infection_model.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/make_observation_model.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/make_stan_data.html</loc></url>
+<url><loc>https://accidda.github.io/hestia/reference/normal_prior.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/progress.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/reexports.html</loc></url>
 <url><loc>https://accidda.github.io/hestia/reference/rename_chains.html</loc></url>

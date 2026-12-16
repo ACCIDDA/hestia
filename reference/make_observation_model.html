@@ -27,6 +27,7 @@ estimate_test."><meta property="og:image" content="https://accidda.github.io/hes
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>User Guides &amp; Deep Dives</h6></li>
     <li><a class="dropdown-item" href="../articles/multiple_infection_compartments.html">Multiple Infection Compartments</a></li>
+    <li><a class="dropdown-item" href="../articles/estimate-test-characteristics.html">Estimating Test Sensitivity and Specificity</a></li>
     <li><a class="dropdown-item" href="../articles/parallel-hpc.html">Parallel &amp; HPC Computation</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -104,21 +105,18 @@ negative and positive probabilities for a fixed test, or the
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Estimate PCR sensitivity and specificity, keeping IgG fixed.</span></span></span>
 <span class="r-in"><span><span class="fu">make_observation_model</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  pcr <span class="op">=</span> <span class="fu"><a href="estimate_test.html">estimate_test</a></span><span class="op">(</span>positive <span class="op">=</span> <span class="st">"I"</span>, se <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">9</span>, <span class="fl">1</span><span class="op">)</span>, sp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">19</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  pcr <span class="op">=</span> <span class="fu"><a href="estimate_test.html">estimate_test</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    positive <span class="op">=</span> <span class="st">"I"</span>,</span></span>
+<span class="r-in"><span>    sens <span class="op">=</span> <span class="fu"><a href="beta_prior.html">beta_prior</a></span><span class="op">(</span>shape1 <span class="op">=</span> <span class="fl">9</span>, shape2 <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    spec <span class="op">=</span> <span class="fu"><a href="beta_prior.html">beta_prior</a></span><span class="op">(</span>shape1 <span class="op">=</span> <span class="fl">19</span>, shape2 <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  igg <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"S"</span> <span class="op">=</span> <span class="fl">0.01</span>, <span class="st">"I"</span> <span class="op">=</span> <span class="fl">0.01</span>, <span class="st">"R"</span> <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $pcr</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $positive</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "I"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $se</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 9 1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $sp</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 19  1</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "hestia_estimated_test"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hestia estimated test&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Positive compartments: I </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Sensitivity prior:     Beta(9, 1): mean 0.9, SD 0.0905 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Specificity prior:     Beta(19, 1): mean 0.95, SD 0.0476 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $igg</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            S    I   R</span>

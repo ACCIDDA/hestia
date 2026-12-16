@@ -21,6 +21,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>User Guides &amp; Deep Dives</h6></li>
     <li><a class="dropdown-item" href="../articles/multiple_infection_compartments.html">Multiple Infection Compartments</a></li>
+    <li><a class="dropdown-item" href="../articles/estimate-test-characteristics.html">Estimating Test Sensitivity and Specificity</a></li>
     <li><a class="dropdown-item" href="../articles/parallel-hpc.html">Parallel &amp; HPC Computation</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -64,7 +65,9 @@
 <span>  init <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  save_llik <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  save_states <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  stan_opts <span class="op">=</span> <span class="fu"><a href="https://accidda.github.io/flexstanr/reference/stan_options.html" class="external-link">stan_options</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  stan_opts <span class="op">=</span> <span class="fu"><a href="https://accidda.github.io/flexstanr/reference/stan_options.html" class="external-link">stan_options</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  ih_cov_prior <span class="op">=</span> <span class="fu"><a href="normal_prior.html">normal_prior</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>  eh_cov_prior <span class="op">=</span> <span class="fu"><a href="normal_prior.html">normal_prior</a></span><span class="op">(</span>mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -138,6 +141,19 @@ reconstructing latent state probabilities (default <code>FALSE</code>). When
 <dt id="arg-stan-opts">stan_opts<a class="anchor" aria-label="anchor" href="#arg-stan-opts"></a></dt>
 <dd><p>a named list of Stan sampler options, as produced by
 <code><a href="https://accidda.github.io/flexstanr/reference/stan_options.html" class="external-link">stan_options()</a></code> (for example <code>stan_options(iter = 1000)</code>).</p></dd>
+
+
+<dt id="arg-ih-cov-prior">ih_cov_prior<a class="anchor" aria-label="anchor" href="#arg-ih-cov-prior"></a></dt>
+<dd><p>Normal prior on each intra-household covariate slope,
+on the log odds ratio scale, created with <a href="normal_prior.html">normal_prior</a>. Defaults to
+<code>normal_prior(mean = 0, sd = 2)</code>. Used only when covariates are supplied.
+The priors on the infection probabilities themselves are set in
+<a href="make_infection_model.html">make_infection_model</a>.</p></dd>
+
+
+<dt id="arg-eh-cov-prior">eh_cov_prior<a class="anchor" aria-label="anchor" href="#arg-eh-cov-prior"></a></dt>
+<dd><p>Normal prior on each extra-household covariate slope, as
+for <code>ih_cov_prior</code>. Defaults to <code>normal_prior(mean = 0, sd = 2)</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

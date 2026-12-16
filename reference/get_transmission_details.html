@@ -21,6 +21,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>User Guides &amp; Deep Dives</h6></li>
     <li><a class="dropdown-item" href="../articles/multiple_infection_compartments.html">Multiple Infection Compartments</a></li>
+    <li><a class="dropdown-item" href="../articles/estimate-test-characteristics.html">Estimating Test Sensitivity and Specificity</a></li>
     <li><a class="dropdown-item" href="../articles/parallel-hpc.html">Parallel &amp; HPC Computation</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -83,6 +84,11 @@ which are the infectious states</p></li>
 <li><p>"mult_ih_inf_probs", indicator for whether infectious states have shared or
 separate inta-household infection probabilities. If FALSE then all infection
 probabilities are shared across infectious compartments.</p></li>
+<li><p>"mult_eh_inf_probs", the same for extra-household infection probabilities</p></li>
+<li><p>"compete", indicators for competing transitions</p></li>
+<li><p>"ih_prior" and "eh_prior", numeric vectors <code>c(mean, sd)</code> giving the
+normal priors on the logit intra- and extra-household infection
+probabilities</p></li>
 </ul></div>
 
     <div class="section level2">
@@ -139,6 +145,14 @@ probabilities are shared across infectious compartments.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $compete</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0 0 0 0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $ih_prior</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> mean   sd </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> -3.0  1.5 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $eh_prior</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> mean   sd </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> -3.0  1.5 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span></span></span>

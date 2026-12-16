@@ -13,7 +13,9 @@ make_stan_data(
   t_start = 1,
   epsilon = 1e-10,
   ih_cov = NULL,
-  eh_cov = NULL
+  eh_cov = NULL,
+  ih_cov_prior = normal_prior(mean = 0, sd = 2),
+  eh_cov_prior = normal_prior(mean = 0, sd = 2)
 )
 ```
 
@@ -68,6 +70,13 @@ make_stan_data(
 
   NULL for run without covariates, otherwise data frame with
   extra-household covariates for each participant
+
+- ih_cov_prior, eh_cov_prior:
+
+  Normal priors on the intra- and extra-household covariate slopes,
+  created with
+  [normal_prior](https://accidda.github.io/hestia/reference/normal_prior.md).
+  Only passed to Stan when covariates are used.
 
 ## Value
 

@@ -12,7 +12,7 @@ is read the wrong way round.
 ## Usage
 
 ``` r
-estimate_test(positive, se, sp)
+estimate_test(positive, sens, spec)
 ```
 
 ## Arguments
@@ -22,13 +22,15 @@ estimate_test(positive, se, sp)
   Character vector of compartments in which the target is present, so
   the test should be positive.
 
-- se:
+- sens:
 
-  Numeric vector `c(a, b)` giving the Beta(a, b) prior on sensitivity.
+  Beta prior on sensitivity, created with
+  [beta_prior](https://accidda.github.io/hestia/reference/beta_prior.md).
 
-- sp:
+- spec:
 
-  Numeric vector `c(a, b)` giving the Beta(a, b) prior on specificity.
+  Beta prior on specificity, created with
+  [beta_prior](https://accidda.github.io/hestia/reference/beta_prior.md).
 
 ## Value
 
@@ -37,16 +39,25 @@ A list of class `hestia_estimated_test`.
 ## Examples
 
 ``` r
-estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1))
-#> $positive
-#> [1] "I"
-#> 
-#> $se
-#> [1] 9 1
-#> 
-#> $sp
-#> [1] 19  1
-#> 
-#> attr(,"class")
-#> [1] "hestia_estimated_test"
+# Priors given by shape parameters
+estimate_test(
+  positive = "I",
+  sens = beta_prior(shape1 = 9, shape2 = 1),
+  spec = beta_prior(shape1 = 19, shape2 = 1)
+)
+#> <hestia estimated test>
+#>   Positive compartments: I 
+#>   Sensitivity prior:     Beta(9, 1): mean 0.9, SD 0.0905 
+#>   Specificity prior:     Beta(19, 1): mean 0.95, SD 0.0476 
+
+# Priors given by mean and standard deviation
+estimate_test(
+  positive = "I",
+  sens = beta_prior(mean = 0.9, sd = 0.05),
+  spec = beta_prior(mean = 0.95, sd = 0.03)
+)
+#> <hestia estimated test>
+#>   Positive compartments: I 
+#>   Sensitivity prior:     Beta(31.5, 3.5): mean 0.9, SD 0.05 
+#>   Specificity prior:     Beta(49.19, 2.589): mean 0.95, SD 0.03 
 ```

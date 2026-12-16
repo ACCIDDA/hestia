@@ -45,6 +45,15 @@ A list with the following entries:
   then all infection probabilities are shared across infectious
   compartments.
 
+- "mult_eh_inf_probs", the same for extra-household infection
+  probabilities
+
+- "compete", indicators for competing transitions
+
+- "ih_prior" and "eh_prior", numeric vectors `c(mean, sd)` giving the
+  normal priors on the logit intra- and extra-household infection
+  probabilities
+
 ## Examples
 
 ``` r
@@ -100,6 +109,14 @@ get_transmission_details(inf_model)
 #> 
 #> $compete
 #> [1] 0 0 0 0
+#> 
+#> $ih_prior
+#> mean   sd 
+#> -3.0  1.5 
+#> 
+#> $eh_prior
+#> mean   sd 
+#> -3.0  1.5 
 #> 
 
 ```

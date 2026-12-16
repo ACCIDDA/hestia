@@ -52,21 +52,18 @@ make_observation_model(
 
 # Estimate PCR sensitivity and specificity, keeping IgG fixed.
 make_observation_model(
-  pcr = estimate_test(positive = "I", se = c(9, 1), sp = c(19, 1)),
+  pcr = estimate_test(
+    positive = "I",
+    sens = beta_prior(shape1 = 9, shape2 = 1),
+    spec = beta_prior(shape1 = 19, shape2 = 1)
+  ),
   igg = c("S" = 0.01, "I" = 0.01, "R" = 0.8)
 )
 #> $pcr
-#> $positive
-#> [1] "I"
-#> 
-#> $se
-#> [1] 9 1
-#> 
-#> $sp
-#> [1] 19  1
-#> 
-#> attr(,"class")
-#> [1] "hestia_estimated_test"
+#> <hestia estimated test>
+#>   Positive compartments: I 
+#>   Sensitivity prior:     Beta(9, 1): mean 0.9, SD 0.0905 
+#>   Specificity prior:     Beta(19, 1): mean 0.95, SD 0.0476 
 #> 
 #> $igg
 #>            S    I   R
