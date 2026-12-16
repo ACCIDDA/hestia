@@ -49,7 +49,11 @@ test_that("estimate_test validates its arguments", {
   expect_s3_class(pcr, "hestia_estimated_test")
   expect_identical(make_observation_model(pcr = pcr)$pcr, pcr)
 
-  expect_error(estimate_test(positive = character(0), se = c(9, 1), sp = c(19, 1)))
+  expect_error(estimate_test(
+    positive = character(0),
+    se = c(9, 1),
+    sp = c(19, 1)
+  ))
   expect_error(estimate_test(positive = "I", se = c(9, 0), sp = c(19, 1)), "se")
   expect_error(estimate_test(positive = "I", se = c(9, 1), sp = 19), "sp")
 })
