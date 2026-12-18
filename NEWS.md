@@ -19,6 +19,13 @@
   Normal(-3, 1.5) priors (previously Normal(-3, 3)), and the covariate slopes
   have Normal(0, 2) priors (previously Normal(0, 3)). Fits with default
   priors will differ from earlier versions.
+* `run_model()` is faster: each log-density evaluation now takes about 20–35%
+  less time (1.26–1.55 times faster in benchmarks), with the largest gains
+  for models with competing transitions. The parts of the transition matrix
+  that depend only on the parameters are now built once per evaluation rather
+  than for every participant on every day. The likelihood itself is
+  unchanged, so fits target the same posterior as before, though seeded runs
+  may not reproduce earlier draws exactly because of floating-point rounding.
 
 # hestia 0.1.0
 

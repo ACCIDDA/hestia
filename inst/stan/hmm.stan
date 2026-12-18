@@ -1,19 +1,6 @@
 
 functions {
 
-  // Calculate diagonal element i of matrix m
-  // Diagonal element = 1 - sum(non-diagonal elements)
-  real get_diagonal_element(matrix m, int i){
-    real out;
-    out = 1;
-    for(j in 1:rows(m)) {
-      if(j != i) {
-        out = out - m[j, i];
-      }
-    }
-    return out;
-  }
-
   // function that is comparable to R's %in% function
   // pos is the value to test for matches
   // array pos_var is the 1-dimensional array of possible matches
@@ -34,29 +21,87 @@ functions {
     else return 0;
   }
 
-  // Normailze the columns of a matrix to sum to 1
-  matrix normalize_cols(matrix m) {
-    matrix[rows(m), cols(m)] out;
+  // Multiplier matrix with the fitted multipliers filled in. Depends only on
+  // parameters, so it is built once per gradient evaluation.
+  matrix build_mult(matrix transition_multiplier, int n_mult_fit,
+                    array[] int mult_param_index, array[,] int mult_index,
+                    array[] real mult_params) {
+    matrix[rows(transition_multiplier), cols(transition_multiplier)] mult =
+      transition_multiplier;
+    for(m in 1:n_mult_fit) {
+      if(mult_param_index[m] > 0) {
+        mult[mult_index[m, 1], mult_index[m, 2]] = mult_params[mult_param_index[m]];
+      } else {
+        mult[mult_index[m, 1], mult_index[m, 2]] += -1*mult_params[-mult_param_index[m]];
+      }
+    }
+    return mult;
+  }
 
-    for(i in 1:cols(m)) {
-      out[,i] = m[,i]/sum(m[,i]);
+  // Finish column i of a transition matrix (columns are starting states):
+  // fill in the diagonal so the column sums to one, replace zeroes with
+  // epsilon, normalize, then apply the competing-transition adjustment if
+  // compete_i is 1. Each step reads only column i, so columns can be finished
+  // independently.
+  vector finish_col(vector col_in, int i, int compete_i, real epsilon) {
+    int n = rows(col_in);
+    vector[n] col = col_in;
+
+    // diagonal = 1 - sum of the off-diagonal elements
+    real d = 1;
+    for(j in 1:n) {
+      if(j != i) {
+        d = d - col[j];
+      }
+    }
+    col[i] = d;
+
+    // replace zeroes with epsilon and normalize
+    for(j in 1:n) {
+      if(col[j] == 0) {
+        col[j] = epsilon;
+      }
+    }
+    col = col/sum(col);
+
+    // competing transitions
+    if(compete_i == 1) {
+      real total = 1-(prod(rep_vector(1, n) - col))/(1-col[i]);
+      vector[n] partition = col/(sum(col)-col[i]);
+      partition[i] = 1;
+      col = total*partition;
+      col[i] = 1-total;
+    }
+    return col;
+  }
+
+  // Transition matrix with every column that does not depend on the
+  // household's state finished. These are the columns of starting states with
+  // no infection transition; they depend only on parameters, so the matrix is
+  // built once per gradient evaluation. Columns with an infection transition
+  // ("dynamic" columns) have their non-infection entries filled in and
+  // multiplied; hh_logalpha() sets their infection entries and finishes them
+  // at each step.
+  matrix build_base_trans(matrix trans, matrix mult, int n_trans_fit,
+                          array[] int param_index, array[,] int trans_index,
+                          array[] int is_inf_trans, array[] int is_dyn_col,
+                          array[] int compete, array[] real params,
+                          real epsilon) {
+    int n = rows(trans);
+    matrix[n, n] out = trans;
+    for(m in 1:n_trans_fit) {
+      if(is_inf_trans[m] == 0) {
+        out[trans_index[m, 1], trans_index[m, 2]] = params[param_index[m]];
+      }
+    }
+    out = out .* mult;
+    for(i in 1:n) {
+      if(is_dyn_col[i] == 0) {
+        out[, i] = finish_col(out[, i], i, compete[i], epsilon);
+      }
     }
     return out;
   }
-
-  matrix replace_zeroes(matrix m, real epsilon) {
-
-    matrix[rows(m), cols(m)] out;
-    out = m;
-    for(i in 1:rows(m)) {
-      for(j in 1:cols(m)) {
-        if(m[i,j] == 0) {
-          out[i,j] = epsilon;
-        }
-      }
-    }
-    return(out);
-}
 
   // Per-household forward algorithm returning the log forward-probability matrix
   // (logalpha) for household h.
@@ -74,19 +119,16 @@ functions {
                      array[] int hh_tmax,
                      array[] int inf_states,
                      int n_ih_inf_prob,
-                     int n_eh_inf_prob,
-                     int n_trans_fit,
-                     array[] int param_index,
                      array[,] int trans_index,
                      array[,] int source_states,
-                     int n_mult_fit,
                      array[] int compete,
-                     array[] int mult_param_index,
-                     array[,] int mult_index,
-                     matrix trans,
-                     matrix transition_multiplier,
-                     array[] real params,
-                     array[] real mult_params,
+                     matrix base_trans,
+                     matrix mult,
+                     int n_dyn,
+                     array[] int dyn_cols,
+                     int n_inf_trans,
+                     array[] int inf_trans,
+                     array[] int eh_idx,
                      array[] real ih_prob,
                      array[] real eh_prob,
                      array[] matrix obs_prob,
@@ -110,6 +152,11 @@ functions {
     index = 1;
 
     { // START FORWARD ALGORITHM
+
+    // Transition matrix for the current step. Its fixed columns come finished
+    // from base_trans and never change; its dynamic columns are overwritten at
+    // every step before use.
+    matrix[n_states, n_states] trans_step = base_trans;
 
     // fill first column of alpha using starting probabilities
     for(i in 1:hh_size[h]) {
@@ -163,8 +210,6 @@ functions {
         array[n_states] int ref;
         vector[n_states] logalpha_temp; // log forward probability
         matrix[n_obs_type, n_states] obs;
-        matrix[n_states, n_states] trans_temp = trans; // rebuild from the base each step
-        matrix[n_states, n_states] mult_temp;
 
         ref = linspaced_int_array(n_states, n_states*(p-1)+1, n_states*(p-1)+n_states);
 
@@ -211,72 +256,31 @@ functions {
           no_inf_prob[s] = prod(no_hh_inf_prob[,s]); // Probability of avoiding infection from all household members
         }
 
-        // fill in tranistions that are being fit
-        ct = 1;
-        for(m in 1:n_trans_fit) {
-          if(sum(source_states[m,]) == 0) {
-            trans_temp[trans_index[m, 1],trans_index[m, 2]] = params[param_index[m]];
-          } else {
-            real no_inf = 1;
-            for(s in 1:n_states) {
-              if(source_states[m,s] == 1) {
-                no_inf = no_inf*no_inf_prob[s];
+        // Finish the dynamic columns: only these depend on the household's
+        // state. Set each infection transition from the probability of
+        // avoiding infection (times its multiplier, e.g. a split), then
+        // finish the column as build_base_trans() does for fixed columns.
+        for(d in 1:n_dyn) {
+          int c = dyn_cols[d];
+          vector[n_states] col = base_trans[, c];
+          for(j in 1:n_inf_trans) {
+            int m = inf_trans[j];
+            if(trans_index[m, 2] == c) {
+              real no_inf = 1;
+              for(s in 1:n_states) {
+                if(source_states[m,s] == 1) {
+                  no_inf = no_inf*no_inf_prob[s];
+                }
               }
-            }
-            if(n_eh_inf_prob == 1) {
-              trans_temp[trans_index[m, 1],trans_index[m, 2]] = 1-(no_inf*(1-eh_prob[1]));
-            } else{
-              trans_temp[trans_index[m, 1],trans_index[m, 2]] = 1-(no_inf*(1-eh_prob[ct]));
-              ct += 1;
-            }
-            
-          }
-        }
-
-        // fill in multipliers that are being fit
-        mult_temp = transition_multiplier; // need to reset mult_temp since it is self-referential
-        for(m in 1:n_mult_fit) {
-          if(mult_param_index[m] > 0) {
-            mult_temp[mult_index[m, 1],mult_index[m, 2]] = mult_params[mult_param_index[m]];
-          } else {
-            mult_temp[mult_index[m, 1], mult_index[m, 2]] += -1*mult_params[-mult_param_index[m]];
-          }
-        }
-
-        // transition splits
-        trans_temp .*= mult_temp;
-
-        // fill in diagonals (columns must sum to one)
-        for(i in 1:cols(trans_temp)) {
-          trans_temp[i,i] = get_diagonal_element(trans_temp, i);
-        }
-
-        // replace zeroes with epsilon and normalize
-        trans_temp = replace_zeroes(trans_temp, epsilon);
-        trans_temp = normalize_cols(trans_temp);
-
-        // If competing transitions adjust
-        if(sum(compete) > 0) {
-          for(i in 1:n_states) {
-            if(compete[i] == 1) {
-              real total;
-              vector[n_states] partition;
-              vector[n_states] new_probs;
-              
-              total = 1-(prod(rep_vector(1, n_states) - trans_temp[,i]))/(1-trans_temp[i,i]);
-              partition = trans_temp[,i]/(sum(trans_temp[,i])-trans_temp[i,i]);
-              partition[i] = 1;
-              new_probs = total*partition;
-              new_probs[i] = 1-total;
-              trans_temp[,i] = new_probs;
-              
+              col[trans_index[m, 1]] = (1-(no_inf*(1-eh_prob[eh_idx[m]]))) *
+                mult[trans_index[m, 1], c];
             }
           }
+          trans_step[, c] = finish_col(col, c, compete[c], epsilon);
         }
-        
 
         // Compute the probability of each epidemiological state
-        logalpha[ref, tt] = log(trans_temp*exp(logalpha_temp));
+        logalpha[ref, tt] = log(trans_step*exp(logalpha_temp));
         for(k in 1:n_obs_type) {
           logalpha[ref, tt] = logalpha[ref, tt] + to_vector(log(obs[k,]));
         }
@@ -320,20 +324,17 @@ functions {
                        array[] int hh_tmax,
                        array[] int inf_states, 
                        int n_ih_inf_prob,
-                       int n_eh_inf_prob,
-                       int n_trans_fit, 
-                       array[] int param_index,
-                       array[,] int trans_index, 
+                       array[,] int trans_index,
                        array[,] int source_states,
-                       int n_mult_fit,
                        array[] int compete,
-                       array[] int mult_param_index,
-                       array[,] int mult_index,
-                       matrix trans, 
-                       matrix transition_multiplier,
-                       array[] real params, 
-                       array[] real mult_params,
-                       array[] real ih_prob, 
+                       matrix base_trans,
+                       matrix mult,
+                       int n_dyn,
+                       array[] int dyn_cols,
+                       int n_inf_trans,
+                       array[] int inf_trans,
+                       array[] int eh_idx,
+                       array[] real ih_prob,
                        array[] real eh_prob,
                        array[] matrix obs_prob, 
                        vector init_probs, 
@@ -345,10 +346,9 @@ functions {
     matrix[hh_size[h]*n_states, max(hh_tmax)] logalpha =
       hh_logalpha(h, hh_size, n_obs_type, n_states, y, part_id, t_day,
                   obs_per_hh, hh_start_ind, hh_end_ind, hh_tmin, hh_tmax,
-                  inf_states, n_ih_inf_prob, n_eh_inf_prob, n_trans_fit, 
-                  param_index, trans_index, source_states, n_mult_fit, compete,
-                  mult_param_index, mult_index, trans, transition_multiplier, 
-                  params, mult_params, ih_prob, eh_prob, obs_prob, init_probs,
+                  inf_states, n_ih_inf_prob, trans_index, source_states,
+                  compete, base_trans, mult, n_dyn, dyn_cols, n_inf_trans,
+                  inf_trans, eh_idx, ih_prob, eh_prob, obs_prob, init_probs,
                   epsilon);
     llik_sum += hh_llik(logalpha, hh_size[h], n_states, hh_tmax[h]);
   }
@@ -419,6 +419,46 @@ data {
   int<lower=0, upper=1> save_states; // if 1, write per-participant log forward probabilities (logalpha) in generated quantities
 }
 
+transformed data {
+  // Which fitted transitions are infections, and which eh_prob each uses
+  array[n_trans_fit] int is_inf_trans;
+  array[n_trans_fit] int eh_idx = rep_array(0, n_trans_fit);
+  // Columns (starting states) with an infection transition: the only columns
+  // of the transition matrix that change from step to step
+  array[n_states] int is_dyn_col = rep_array(0, n_states);
+  {
+    int ct = 1;
+    for(m in 1:n_trans_fit) {
+      is_inf_trans[m] = sum(source_states[m,]) > 0;
+      if(is_inf_trans[m] == 1) {
+        is_dyn_col[trans_index[m, 2]] = 1;
+        eh_idx[m] = n_eh_inf_prob == 1 ? 1 : ct;
+        ct += 1;
+      }
+    }
+  }
+  int n_dyn = sum(is_dyn_col);
+  int n_inf_trans = sum(is_inf_trans);
+  array[n_dyn] int dyn_cols; // indices of the dynamic columns
+  array[n_inf_trans] int inf_trans; // indices of the infection transitions
+  {
+    int d = 1;
+    int j = 1;
+    for(i in 1:n_states) {
+      if(is_dyn_col[i] == 1) {
+        dyn_cols[d] = i;
+        d += 1;
+      }
+    }
+    for(m in 1:n_trans_fit) {
+      if(is_inf_trans[m] == 1) {
+        inf_trans[j] = m;
+        j += 1;
+      }
+    }
+  }
+}
+
 parameters {
   array[n_params] real logit_params;
   array[n_mult_params] real logit_mult_params;
@@ -455,6 +495,19 @@ model {
   spec ~ beta(sp_prior[, 1], sp_prior[, 2]);
   sens ~ beta(se_prior[, 1], se_prior[, 2]);
 
+  // Parts of the transition matrix that depend only on parameters, built once
+  // per log-density evaluation rather than at every step
+  matrix[n_states, n_states] mult = build_mult(transition_multiplier,
+                                               n_mult_fit, mult_param_index,
+                                               mult_index, mult_params);
+  matrix[n_states, n_states] base_trans = build_base_trans(trans, mult,
+                                                           n_trans_fit,
+                                                           param_index,
+                                                           trans_index,
+                                                           is_inf_trans,
+                                                           is_dyn_col, compete,
+                                                           params, epsilon);
+
   // Parallelised forward algorithm (households are independent given params)
   array[n_hh] int hh_indices;
   for(h in 1:n_hh) hh_indices[h] = h;
@@ -464,11 +517,10 @@ model {
                        n_obs_type, n_states,
                        y, part_id, t_day,
                        obs_per_hh, hh_start_ind, hh_end_ind, hh_tmin, hh_tmax,
-                       inf_states, n_ih_inf_prob, n_eh_inf_prob,
-                       n_trans_fit, param_index, trans_index, source_states,
-                       n_mult_fit, compete, mult_param_index, mult_index,
-                       trans, transition_multiplier,
-                       params, mult_params, ih_prob, eh_prob,
+                       inf_states, n_ih_inf_prob,
+                       trans_index, source_states, compete,
+                       base_trans, mult, n_dyn, dyn_cols, n_inf_trans,
+                       inf_trans, eh_idx, ih_prob, eh_prob,
                        obs_prob, init_probs, epsilon);
 
 }
@@ -482,16 +534,27 @@ generated quantities {
   
   if(save_llik || save_states) {
     int row_offset = 0;
+    matrix[n_states, n_states] mult = build_mult(transition_multiplier,
+                                                 n_mult_fit, mult_param_index,
+                                                 mult_index, mult_params);
+    matrix[n_states, n_states] base_trans = build_base_trans(trans, mult,
+                                                             n_trans_fit,
+                                                             param_index,
+                                                             trans_index,
+                                                             is_inf_trans,
+                                                             is_dyn_col,
+                                                             compete, params,
+                                                             epsilon);
     if(save_states) logalpha = rep_matrix(0, rows(logalpha), cols(logalpha));
     for(h in 1:n_hh) {
       int Th = hh_tmax[h];
       matrix[hh_size[h]*n_states, max(hh_tmax)] la =
         hh_logalpha(h, hh_size, n_obs_type, n_states, y, part_id, t_day,
                     obs_per_hh, hh_start_ind, hh_end_ind, hh_tmin, hh_tmax,
-                    inf_states, n_ih_inf_prob, n_eh_inf_prob, n_trans_fit, param_index, trans_index,
-                    source_states, n_mult_fit, compete, mult_param_index,
-                    mult_index, trans, transition_multiplier, params, mult_params,
-                    ih_prob, eh_prob, obs_prob, init_probs, epsilon);
+                    inf_states, n_ih_inf_prob, trans_index, source_states,
+                    compete, base_trans, mult, n_dyn, dyn_cols, n_inf_trans,
+                    inf_trans, eh_idx, ih_prob, eh_prob, obs_prob, init_probs,
+                    epsilon);
       if(save_llik) llik_final[h] = hh_llik(la, hh_size[h], n_states, Th);
       if(save_states) logalpha[(row_offset+1):(row_offset+hh_size[h]*n_states), 1:Th] = la[, 1:Th];
       row_offset += hh_size[h]*n_states;
