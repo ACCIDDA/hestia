@@ -1,0 +1,4 @@
+# Compiled models, cached workloads and CmdStan executables
+.cache/
+# Benchmark output (machine-specific; share results in the PR instead)
+results/
